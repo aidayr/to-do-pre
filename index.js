@@ -14,7 +14,7 @@ const formElement = document.querySelector('.to-do__form');
 const inputElement = document.querySelector('.to-do__input');
 
 function collectTasksFromPage() {
-  const textNodes = document.querySelectorAll('.to-do__item-text');
+  const textNodes = listElement.querySelectorAll('.to-do__item-text');
   const tasks = [];
   for (const node of textNodes) {
     tasks.push(node.textContent);
@@ -28,7 +28,14 @@ function storeTasks(tasks) {
 
 function readTasks() {
   const storedValue = localStorage.getItem(STORAGE_NAME);
-  return storedValue ? JSON.parse(storedValue) : items;
+  if (!storedValue) {
+    return items;
+  }
+  try {
+    return JSON.parse(storedValue);
+  } catch (error) {
+    return items;
+  }
 }
 
 function createItem(item) {
@@ -40,6 +47,8 @@ function createItem(item) {
   const editButton = clone.querySelector('.to-do__item-button_type_edit');
 
   textElement.textContent = item;
+
+  let previousText = item;
 
   deleteButton.addEventListener('click', function () {
     clone.remove();
@@ -56,12 +65,16 @@ function createItem(item) {
   });
 
   editButton.addEventListener('click', function () {
+    previousText = textElement.textContent;
     textElement.setAttribute('contenteditable', 'true');
     textElement.focus();
   });
 
   textElement.addEventListener('blur', function () {
     textElement.setAttribute('contenteditable', 'false');
+    if (!textElement.textContent.trim()) {
+      textElement.textContent = previousText;
+    }
     const tasks = collectTasksFromPage();
     storeTasks(tasks);
   });
