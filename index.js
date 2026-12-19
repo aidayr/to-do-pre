@@ -13,29 +13,36 @@ const listElement = document.querySelector('.to-do__list');
 const formElement = document.querySelector('.to-do__form');
 const inputElement = document.querySelector('.to-do__input');
 
-function collectTasksFromPage() {
-  const textNodes = listElement.querySelectorAll('.to-do__item-text');
-  const tasks = [];
-  for (const node of textNodes) {
-    tasks.push(node.textContent);
-  }
-  return tasks;
-}
-
-function storeTasks(tasks) {
-  localStorage.setItem(STORAGE_NAME, JSON.stringify(tasks));
-}
-
 function readTasks() {
   const storedValue = localStorage.getItem(STORAGE_NAME);
-  if (!storedValue) {
+
+  if (storedValue === null) {
     return items;
   }
+
   try {
-    return JSON.parse(storedValue);
+    const parsedTasks = JSON.parse(storedValue);
+
+    if (
+      !Array.isArray(parsedTasks) ||
+      !parsedTasks.every(
+        (item) => typeof item === 'string' && item.trim()
+      )
+    ) {
+      return items;
+    }
+
+    return parsedTasks;
   } catch (error) {
     return items;
   }
+}
+
+items = readTasks().map((text) => ({ text }));
+
+function storeTasks() {
+  const tasks = items.map((item) => item.text);
+  localStorage.setItem(STORAGE_NAME, JSON.stringify(tasks));
 }
 
 function createItem(item) {
@@ -46,43 +53,47 @@ function createItem(item) {
   const duplicateButton = clone.querySelector('.to-do__item-button_type_duplicate');
   const editButton = clone.querySelector('.to-do__item-button_type_edit');
 
-  textElement.textContent = item;
+  textElement.textContent = item.text;
 
-  let previousText = item;
+  let previousText = item.text;
 
   deleteButton.addEventListener('click', function () {
+    const index = items.indexOf(item);
+    items.splice(index, 1);
     clone.remove();
-    const tasks = collectTasksFromPage();
-    storeTasks(tasks);
+    storeTasks();
   });
 
   duplicateButton.addEventListener('click', function () {
-    const itemName = textElement.textContent;
-    const newItem = createItem(itemName);
-    listElement.prepend(newItem);
-    const tasks = collectTasksFromPage();
-    storeTasks(tasks);
+    const newItem = { text: item.text };
+    items.unshift(newItem);
+    listElement.prepend(createItem(newItem));
+    storeTasks();
   });
 
   editButton.addEventListener('click', function () {
-    previousText = textElement.textContent;
+    previousText = item.text;
     textElement.setAttribute('contenteditable', 'true');
     textElement.focus();
   });
 
   textElement.addEventListener('blur', function () {
     textElement.setAttribute('contenteditable', 'false');
-    if (!textElement.textContent.trim()) {
+
+    const newText = textElement.textContent.trim();
+
+    if (!newText) {
       textElement.textContent = previousText;
+      return;
     }
-    const tasks = collectTasksFromPage();
-    storeTasks(tasks);
+
+    textElement.textContent = newText;
+    item.text = newText;
+    storeTasks();
   });
 
   return clone;
 }
-
-items = readTasks();
 
 items.forEach(function (item) {
   listElement.append(createItem(item));
@@ -90,12 +101,17 @@ items.forEach(function (item) {
 
 formElement.addEventListener('submit', function (event) {
   event.preventDefault();
-  const item = inputElement.value.trim();
-  if (!item) {
+
+  const text = inputElement.value.trim();
+
+  if (!text) {
     return;
   }
-  listElement.prepend(createItem(item));
+
+  const newItem = { text };
+  items.unshift(newItem);
+  listElement.prepend(createItem(newItem));
+
   inputElement.value = '';
-  items = collectTasksFromPage();
-  storeTasks(items);
+  storeTasks();
 });
